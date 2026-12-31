@@ -1,0 +1,10 @@
+build/
+dist/
+__pycache__/
+*.pyc
+.venv/
+*.gcode
+*.gcode.3mf
+configs.txt
+credentials*
+ota-backup/

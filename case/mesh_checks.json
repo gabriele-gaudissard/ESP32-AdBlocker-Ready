@@ -1,0 +1,29 @@
+{
+  "base": {
+    "solids": 1,
+    "dimensions_mm": [
+      69.2,
+      33.2,
+      18.4
+    ],
+    "volume_mm3": 9959.866
+  },
+  "lid_v4": {
+    "solids": 1,
+    "dimensions_mm": [
+      69.2,
+      33.2,
+      7.7
+    ],
+    "volume_mm3": 4065.345
+  },
+  "feet_4x": {
+    "solids": 4,
+    "dimensions_mm": [
+      17.0,
+      16.998,
+      3.75
+    ],
+    "volume_mm3": 484.256
+  }
+}

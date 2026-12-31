@@ -1,0 +1,9 @@
+* text=auto
+*.bin binary
+*.stl binary
+*.step binary
+*.zip binary
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf

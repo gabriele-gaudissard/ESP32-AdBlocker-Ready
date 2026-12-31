@@ -1,0 +1,34 @@
+{
+  "revision": "V4_full_ToughPlus",
+  "base_reprint_required": false,
+  "skirt_wider_per_side_vs_V3_mm": 0.15,
+  "guide_gap_per_side_mm": 0.1,
+  "friction_land_interference_mm": 0.15,
+  "beam_thickness_mm": 2.4,
+  "latch_engagement_mm": 1.6,
+  "beam_length_mm": 23.5,
+  "latch_width_x_mm": 4.4,
+  "vertical_clearance_vs_measured_vent_mm": 0.2,
+  "watertight": true,
+  "winding_consistent": true,
+  "connected_solids": 1,
+  "volume_mm3": 4065.345,
+  "mesh_dimensions_mm": [
+    69.2,
+    33.2,
+    7.7
+  ],
+  "physical_retention_tested": false,
+  "component_collisions_mm3": {
+    "PCB": 0.0,
+    "chip": 0.0,
+    "USB": 0.0
+  },
+  "intentional_friction_overlap_mm3": 0.80753,
+  "total_closed_overlap_mm3": 0.80753,
+  "capture_lift_0p7_mm3": [
+    3.52,
+    3.52
+  ],
+  "step_valid": true
+}

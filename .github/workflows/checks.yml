@@ -1,0 +1,22 @@
+name: Firmware checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  updater:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test release policy and OTA failure control flow
+        run: python3 tests/updater_host.py --compiler g++
+      - name: Check embedded pages are current
+        run: |
+          python3 firmware/ESP32_AdBlocker/extras/embed_web.py
+          git diff --exit-code -- firmware/ESP32_AdBlocker/webPages.h
+      - name: Build firmware
+        uses: arduino/setup-arduino-cli@v2
+      - name: Install Espressif core and compile
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@4.0.0 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli compile --fqbn 'esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,FlashMode=qio,PartitionScheme=default_8MB,UploadSpeed=115200,CDCOnBoot=default' --build-path build/firmware --jobs 4 firmware/ESP32_AdBlocker
