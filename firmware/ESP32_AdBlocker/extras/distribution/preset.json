@@ -1,5 +1,5 @@
 {
-  "version": "5.2.0",
+  "version": "5.2.1",
   "chip": "ESP32-S3",
   "flash_bytes": 16777216,
   "psram": "OPI 8MB",

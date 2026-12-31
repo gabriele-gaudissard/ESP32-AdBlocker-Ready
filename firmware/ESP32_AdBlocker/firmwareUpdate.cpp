@@ -208,6 +208,8 @@ bool firmwareUpdateControl(httpd_req_t* req,const char* command) {
   if (!ok) httpd_resp_set_status(req,"409 Conflict");
   cJSON* root=cJSON_CreateObject();
   {Guard lock;
+    String dns6=netMode==0?WiFi.STA.linkLocalIPv6().toString():ETH.linkLocalIPv6().toString();
+    cJSON_AddStringToObject(root,"ipv6_dns",dns6.c_str());
     cJSON_AddStringToObject(root,"current",APP_VER);cJSON_AddStringToObject(root,"latest",release.version);
     cJSON_AddStringToObject(root,"phase",phase);cJSON_AddStringToObject(root,"message",message);
     cJSON_AddStringToObject(root,"notes",release.notes);cJSON_AddNumberToObject(root,"progress",progressPc);

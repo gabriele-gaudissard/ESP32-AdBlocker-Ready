@@ -1481,6 +1481,7 @@
         return r.json();
       }
       function renderFirmware(s) {
+        $('#deviceDns6').textContent = s.ipv6_dns && s.ipv6_dns !== '::' ? s.ipv6_dns : 'Not available on this network';
         const dialog = $('#firmwareDialog');
         $('#firmwareVersions').dataset.version = s.latest;
         const installing = ['downloading','verifying','rebooting'].includes(s.phase);
