@@ -86,6 +86,7 @@ Release files and source are available under [Releases](https://github.com/gabri
 ## Build, print and verify
 
 - [Build and release instructions](docs/BUILD.md)
+- [Release validation results](docs/VALIDATION.md)
 - [Network setup and troubleshooting](docs/NETWORK.md)
 - [3D case and print settings](case/README.md)
 - [Credits and third-party licenses](THIRD_PARTY_NOTICES.md)
