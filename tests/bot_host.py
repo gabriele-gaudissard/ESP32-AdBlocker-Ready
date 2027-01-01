@@ -109,7 +109,7 @@ int main(){setenv("TZ",TimeZonePolicy::ITALY,1);tzset();int n=0;
  statusView.enabled=false;assert(personalStatusText().v.find("Filtro disattivato")!=std::string::npos);statusView.enabled=true;++n;
  statusView.updating=true;assert(personalStatusText().v.find("Aggiornamento liste")!=std::string::npos);statusView.updating=false;++n;
  statusView.ready=false;assert(personalStatusText().v.find("lista di blocco non disponibile")!=std::string::npos);statusView.ready=true;++n;
- assert(personalStatusText().v.find("Richieste dall'avvio: 10\\nPassate: 7\\nBloccate: 2")!=std::string::npos);++n;
+ assert(personalStatusText().v.find("Richieste dall'avvio: 10\nPassate: 7\nBloccate: 2")!=std::string::npos);++n;
 
  for(const char* cmd:{"/start","/menu"}){
   reset();chats[0].waitingUntil=millis()+300000;run(message(10001,10001,"private",cmd));assert(actions.size()==1&&actions[0]=="0:start"&&!chats[0].waitingUntil);++n;

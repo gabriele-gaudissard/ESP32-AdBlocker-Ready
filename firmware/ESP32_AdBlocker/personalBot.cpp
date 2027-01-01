@@ -275,7 +275,7 @@ String personalStatusText() {
   else if(v.updating)state="Aggiornamento liste in corso";
   else if(!v.ready || !v.domains)state="Errore: lista di blocco non disponibile";
   else state="ATTIVO";
-  char counts[240];snprintf(counts,sizeof(counts),"\n\nDomini nel filtro: %lu\nRichieste dall'avvio: %llu\nPassate: %llu\nBloccate: %llu\nAltre/non valide: %llu",(unsigned long)v.domains,c.total,c.allowed,c.blocked,c.other);
+  char counts[240];snprintf(counts,sizeof(counts),"\n\nDomini nel filtro: %lu\nRichieste dall'avvio: %llu\nPassate: %llu\nBloccate: %llu\nAltre/non valide: %llu",(unsigned long)v.domains,(unsigned long long)c.total,(unsigned long long)c.allowed,(unsigned long long)c.blocked,(unsigned long long)c.other);
   String text=String("ESP32 AdBlocker — Pannello principale\nStato: ")+state+counts+"\nAcceso da: "+uptimeText()+"\nWi-Fi: "+(netIsConnected()?"connesso":"non connesso");
   uint32_t outage;int reason;portENTER_CRITICAL(&mux);outage=lastOutageSeconds;reason=lastWifiReason;portEXIT_CRITICAL(&mux);
   if(outage || reason)text+="\nUltima interruzione Wi-Fi: "+String(outage)+" s (codice "+String(reason)+")";
