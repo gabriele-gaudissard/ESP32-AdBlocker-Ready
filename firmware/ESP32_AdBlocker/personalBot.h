@@ -20,6 +20,7 @@ bool personalPauseMinutes(unsigned minutes);
 void personalPauseForever();
 void personalResume();
 String personalPauseText();
+void personalSetEnabled(bool enabled);
 void personalFilterView(PersonalFilterView& view);
 void personalRecentDomains(char* out,size_t cap);
 String personalStatusText();

@@ -1667,6 +1667,11 @@ void appNetworkEvents() {
   Network.onEvent([](arduino_event_id_t event) { useConfiguredDns(); }, ARDUINO_EVENT_ETH_GOT_IP);
 }
 
+void personalSetEnabled(bool enabled) {
+  updateStatus("zzzAdblockOn", enabled ? "1" : "0", true);
+  personalStateChanged();
+}
+
 void personalFilterView(PersonalFilterView& view) {
   blLock();
   view.domains=itemsLoaded>2+allowEntries?itemsLoaded-2-allowEntries:0;

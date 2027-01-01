@@ -981,7 +981,7 @@
             <tr>
               <td>
                 Pause blocking
-                <span class="field-hint">Temporarily let everything through; blocking resumes automatically (or after a restart). Takes effect within about a minute, as devices cache DNS answers.</span>
+                <span class="field-hint">Temporarily let everything through; blocking resumes automatically at the saved deadline, including after a restart. Takes effect within about a minute, as devices cache DNS answers.</span>
               </td>
               <td>
                 <div class="btn-row">
@@ -1066,27 +1066,11 @@
     </div>
 
 
-    <section class="card" style="margin:1rem auto;max-width:1100px" aria-label="Controllo personale e Telegram">
-      <h3>Controllo personale e Telegram</h3>
-      <p>Bot e pannello condividono stato, pause e contatori. Orari nel fuso configurato sull’ESP, con ora legale automatica.</p>
-      <p id="personalClock"></p>
-      <p id="personalFeedback" role="status"></p>
-      <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
-        <button type="button" id="personalPauseButton">⏸ Pausa</button>
-        <label for="personalUntilInput">Pausa fino alle…</label>
-        <input id="personalUntilInput" type="time" aria-label="Orario di ripresa nel fuso ESP" style="max-width:9rem">
-        <button type="button" id="personalUntilButton">⏰ Imposta orario</button>
-        <button type="button" id="personalResumeButton">▶️ Riprendi</button>
-      </div>
-      <pre id="personalSharedStatus" style="white-space:pre-wrap;overflow-wrap:anywhere" role="status">Caricamento stato personale…</pre>
-      <p id="personalTelegramHealth"></p>
-      <details><summary>⚠️ Ultimi avvisi ed errori</summary><pre id="personalErrors" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
-    </section>
     <section class="card" style="margin:1rem auto;max-width:1100px" aria-label="Firmware updates">
       <h3>Firmware updates</h3>
       <p id="firmwareStatus" role="status">Checking update status…</p>
       <button type="button" id="firmwareCheck">Check for updates</button>
-      <p>Automatic GitHub checks are enabled in the public build. Credentialed Telegram builds use personal OTA updates.</p>
+      <p>Automatic GitHub checks are enabled in the public build.</p>
       <p>Device DNS: <span id="deviceDns4"></span> (IPv4), <span id="deviceDns6">loading…</span> (IPv6)</p>
     </section>
     <dialog id="firmwareDialog" aria-labelledby="firmwareTitle" style="max-width:32rem;border-radius:12px;padding:1.5rem">
@@ -1311,7 +1295,6 @@
       }
 
       function processStatus(dest, key, value, fromUser = true) {
-        if (key.startsWith('personal')) return;
         if (key.startsWith('firmware')) return; // handled by the dedicated update controls
         // process change to status value
         if (dest != ID) return;
@@ -1490,47 +1473,6 @@
       }
 
 
-      let personalPollBusy = false, personalControlBusy = false;
-      function renderPersonal(s) {
-        $('#personalClock').textContent = 'Ora ESP: ' + s.clock_local + ' · Fuso: ' + s.timezone;
-        $('#personalSharedStatus').textContent = s.status;
-        $('#personalErrors').textContent = s.errors;
-        $('#pauseLeft').value = s.pause;
-        $('#allowCnt').textContent = s.allowed;
-        $('#blockCnt').textContent = s.blocked;
-        formatCounts();
-        const reachable = s.telegram_http === 200;
-        $('#personalTelegramHealth').textContent = 'Telegram: ' + (reachable ? 'connesso' : s.bot_running ? 'connessione in corso o non disponibile (' + s.telegram_http + ')' : 'bot non avviato');
-        ['personalPauseButton','personalUntilButton','personalResumeButton'].forEach(id => {$('#' + id).disabled = personalControlBusy;});
-      }
-      async function pollPersonal() {
-        if (personalPollBusy || document.hidden) return;
-        personalPollBusy = true;
-        try { const r = await fetch('/control?tgStatus=1', {cache:'no-store'}); if (r.ok) renderPersonal(await r.json()); }
-        catch (e) {$('#personalTelegramHealth').textContent = 'Pannello non raggiungibile. Verifica Wi-Fi e alimentazione.';}
-        finally {personalPollBusy = false;}
-      }
-      function initialisePersonal() {
-        async function command(name, value = '1') {
-          if (personalControlBusy) return;
-          personalControlBusy = true;
-          try {
-            const r = await fetch('/control?' + name + '=' + encodeURIComponent(value), {cache:'no-store'});
-            const s = await r.json();
-            $('#personalFeedback').textContent = s.message || (r.ok ? 'Comando applicato.' : 'Comando non applicato.');
-            renderPersonal(s);
-          } catch (e) {$('#personalFeedback').textContent = 'Connessione al dispositivo non disponibile.';}
-          finally {personalControlBusy = false;pollPersonal();}
-        }
-        $('#personalPauseButton').onclick = () => command('personalPause');
-        $('#personalResumeButton').onclick = () => command('personalResume');
-        $('#personalUntilButton').onclick = () => {
-          const value = $('#personalUntilInput').value;
-          if (!/^\d{2}:\d{2}$/.test(value)) {$('#personalFeedback').textContent = 'Inserisci un orario HH:MM.';return;}
-          command('personalUntil', value);
-        };
-        pollPersonal();setInterval(pollPersonal,3000);
-      }
       let dismissedFirmware = '', expectedFirmware = '', firmwarePolling = false;
       let firmwareInFlight = false;
       async function firmwareRequest(command = 'fwStatus') {
@@ -1638,7 +1580,6 @@
         getConfig('012');
         loadRecent(true);
         initialiseFirmware();
-        initialisePersonal();
       });
 
     </script>

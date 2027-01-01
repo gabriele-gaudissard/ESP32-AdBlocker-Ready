@@ -111,12 +111,13 @@ int main(){setenv("TZ",TimeZonePolicy::ITALY,1);tzset();int n=0;
  statusView.ready=false;assert(personalStatusText().v.find("lista di blocco non disponibile")!=std::string::npos);statusView.ready=true;++n;
  assert(personalStatusText().v.find("Richieste dall'avvio: 10\nPassate: 7\nBloccate: 2")!=std::string::npos);++n;
 
+ for(const char* cmd:{"/attiva","/disattiva"}){reset();run(message(10001,10001,"private",cmd));assert(actions.size()==1&&actions[0]==(std::string(cmd)=="/attiva"?"0:enable":"0:disable"));++n;}
  for(const char* cmd:{"/start","/menu"}){
   reset();chats[0].waitingUntil=millis()+300000;run(message(10001,10001,"private",cmd));assert(actions.size()==1&&actions[0]=="0:start"&&!chats[0].waitingUntil);++n;
  }
  cJSON* kb=mainKeyboard();assert(kb);auto* rows=cJSON_GetObjectItem(kb,"inline_keyboard");int buttons=0;
  for(int i=0;i<cJSON_GetArraySize(rows);++i){auto* row=cJSON_GetArrayItem(rows,i);for(int j=0;j<cJSON_GetArraySize(row);++j){const char* data=jsonText(cJSON_GetArrayItem(row,j),"callback_data");assert(strcmp(data,"status")&&strcmp(data,"stats"));++buttons;}}
- assert(buttons==5);cJSON_Delete(kb);++n;
+ assert(buttons==6);cJSON_Delete(kb);++n;
  TelegramApi panelApi;reset();chats[0].panel=42;assert(showMainPanel(panelApi,0));assert(chats[0].panel==sentId&&lastSaved==sentId&&sentKeyboard);++n;
  assert(replies.back().find("Pannello principale")!=std::string::npos);++n;
  assert(replies.back().find("Altre/non valide: 1")!=std::string::npos);++n;

@@ -88,7 +88,7 @@ class TelegramApi {
  }
  bool ok(cJSON* result){return result&&cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(result,"ok"));}
 };
-cJSON* mainKeyboard(){return cJSON_Parse(R"({"inline_keyboard":[[{"text":"⏸ Pausa","callback_data":"pause"},{"text":"⏰ Pausa fino alle…","callback_data":"until"}],[{"text":"▶️ Riprendi","callback_data":"resume"},{"text":"🌐 Domini bloccati","callback_data":"domains"}],[{"text":"⚠️ Ultimi errori","callback_data":"errors"}]]})");}
+cJSON* mainKeyboard(){return cJSON_Parse(R"({"inline_keyboard":[[{"text":"⏸ Pausa","callback_data":"pause"},{"text":"⏰ Pausa fino alle…","callback_data":"until"}],[{"text":"▶️ Riprendi","callback_data":"resume"},{"text":"🌐 Domini bloccati","callback_data":"domains"}],[{"text":"⚠️ Ultimi errori","callback_data":"errors"},{"text":"🔌 Attiva / disattiva filtro","callback_data":"toggle"}]]})");}
 int64_t sendText(TelegramApi& api,int64_t chat,const String& text,bool keyboard=false,cJSON* reply=nullptr) {
   cJSON* body=cJSON_CreateObject();cJSON_AddNumberToObject(body,"chat_id",(double)chat);cJSON_AddStringToObject(body,"text",text.c_str());
   if(keyboard)cJSON_AddItemToObject(body,"reply_markup",mainKeyboard());else if(reply)cJSON_AddItemToObject(body,"reply_markup",reply);
@@ -135,7 +135,10 @@ void action(TelegramApi& api,size_t i,const char* cmd,const char* callbackId="")
   ChatState& c=chats[i];c.accessible=true;c.lastTouch=millis();
   acknowledge(api,callbackId,"Comando ricevuto");
   if(!strcmp(cmd,"start")){c.waitingUntil=0;showMainPanel(api,i);return;}
-  if(!strcmp(cmd,"pause")){c.waitingUntil=0;personalPauseForever();}
+  if(!strcmp(cmd,"toggle")){c.waitingUntil=0;PersonalFilterView v;personalFilterView(v);personalSetEnabled(!v.enabled);}
+  else if(!strcmp(cmd,"enable")){c.waitingUntil=0;personalSetEnabled(true);}
+  else if(!strcmp(cmd,"disable")){c.waitingUntil=0;personalSetEnabled(false);}
+  else if(!strcmp(cmd,"pause")){c.waitingUntil=0;personalPauseForever();}
   else if(!strcmp(cmd,"resume")){c.waitingUntil=0;personalResume();}
   else if(!strcmp(cmd,"until")){requestTime(api,i);return;}
   else if(!strcmp(cmd,"errors")){sendText(api,c.id,personalErrorsText());return;}
@@ -159,6 +162,8 @@ void handleUpdate(TelegramApi& api,cJSON* update) {
   if(text=="/annulla"){c.waitingUntil=0;sendText(api,c.id,"Inserimento orario annullato.");return;}
   if(text=="/start" || text=="/menu"){c.waitingUntil=0;action(api,i,"start");return;}
   if(text=="/stato" || text=="/status"){c.waitingUntil=0;action(api,i,"status");return;}
+  if(text=="/attiva"){action(api,i,"enable");return;}
+  if(text=="/disattiva"){action(api,i,"disable");return;}
   if(text=="/pausa"){action(api,i,"pause");return;}
   if(text=="/riprendi"){action(api,i,"resume");return;}
   if(text=="/errori"){action(api,i,"errors");return;}
@@ -180,7 +185,7 @@ void botWorker(void*) {
     if(personalPauseDeadline()>0 && !personalPauseActive() && getEpoch()>1600000000)personalResume();
     if(!netIsConnected() || getEpoch()<1600000000){vTaskDelay(pdMS_TO_TICKS(1000));continue;}
     if(!initialised) {
-      cJSON* commands=cJSON_Parse(R"({"commands":[{"command":"start","description":"Apri il pannello principale"},{"command":"stato","description":"Stato e pannello di controllo"},{"command":"pausa","description":"Pausa fino alla ripresa manuale"},{"command":"fino","description":"Pausa fino a HH:MM, fuso ESP"},{"command":"riprendi","description":"Riprendi il filtro"},{"command":"errori","description":"Ultimi avvisi ed errori"},{"command":"domini","description":"Numero e ultimi domini bloccati"},{"command":"richieste","description":"Richieste DNS dall'avvio"}]})");
+      cJSON* commands=cJSON_Parse(R"({"commands":[{"command":"start","description":"Apri il pannello principale"},{"command":"stato","description":"Stato e pannello di controllo"},{"command":"attiva","description":"Abilita AdBlocker, stesso switch del sito"},{"command":"disattiva","description":"Disabilita AdBlocker, stesso switch del sito"},{"command":"pausa","description":"Pausa fino alla ripresa manuale"},{"command":"fino","description":"Pausa fino a HH:MM, fuso ESP"},{"command":"riprendi","description":"Riprendi il filtro"},{"command":"errori","description":"Ultimi avvisi ed errori"},{"command":"domini","description":"Numero e ultimi domini bloccati"},{"command":"richieste","description":"Richieste DNS dall'avvio"}]})");
       cJSON* result=api.call("setMyCommands",commands);cJSON_Delete(commands);cJSON_Delete(result);
       for(size_t i=0;i<USER_COUNT;++i){chats[i].id=PERSONAL_TELEGRAM_USERS[i];updatePanel(api,i,true);}
       initialised=true;
@@ -296,7 +301,8 @@ bool personalWebControl(httpd_req_t* req,const char* command,const char* value) 
     char* json=cJSON_PrintUnformatted(root);httpd_resp_set_type(req,"application/json");httpd_resp_set_hdr(req,"Cache-Control","no-store");httpd_resp_sendstr(req,json?json:"{}");cJSON_free(json);cJSON_Delete(root);return true;
   }
   bool ok=true,actionCommand=false;
-  if(!strcmp(command,"personalPause")){personalPauseForever();actionCommand=true;}
+  if(!strcmp(command,"tgEnable")){ok=!strcmp(value,"0")||!strcmp(value,"1");if(ok)personalSetEnabled(!strcmp(value,"1"));actionCommand=true;}
+  else if(!strcmp(command,"personalPause")){personalPauseForever();actionCommand=true;}
   else if(!strcmp(command,"personalResume")){personalResume();actionCommand=true;}
   else if(!strcmp(command,"personalUntil")){ok=pauseUntil(TimeZonePolicy::nextTime(value,getEpoch()));actionCommand=true;}
   else if(strcmp(command,"tgStatus"))return false;
@@ -305,6 +311,7 @@ bool personalWebControl(httpd_req_t* req,const char* command,const char* value) 
   char localClock[64];TimeZonePolicy::format(getEpoch(),localClock,sizeof(localClock));
   cJSON_AddStringToObject(root,"timezone",timezone);cJSON_AddStringToObject(root,"clock_local",localClock);
   cJSON_AddStringToObject(root,"status",personalStatusText().c_str());cJSON_AddStringToObject(root,"pause",personalPauseText().c_str());cJSON_AddBoolToObject(root,"paused",personalPauseActive());
+  cJSON_AddBoolToObject(root,"enabled",v.enabled);
   cJSON_AddNumberToObject(root,"pause_until_utc",(double)personalPauseDeadline());cJSON_AddNumberToObject(root,"domains",v.domains);
   cJSON_AddNumberToObject(root,"total",(double)c.total);cJSON_AddNumberToObject(root,"allowed",(double)c.allowed);cJSON_AddNumberToObject(root,"blocked",(double)c.blocked);cJSON_AddNumberToObject(root,"other",(double)c.other);
   cJSON_AddStringToObject(root,"errors",personalErrorsText().c_str());cJSON_AddBoolToObject(root,"bot_running",botStarted.load());cJSON_AddNumberToObject(root,"telegram_http",apiCode.load());

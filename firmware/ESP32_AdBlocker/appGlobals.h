@@ -46,7 +46,7 @@
 #define MIN_PSRAM 4
 
 #define APP_NAME "ESP32_AdBlocker" // max 15 chars
-#define APP_VER "5.3.0"
+#define APP_VER "5.3.1"
 #define CFG_VER 13 // to determine if newer data files need to be loaded
 
 #define HTTP_CLIENTS 4 // http, ws, sse, spare
