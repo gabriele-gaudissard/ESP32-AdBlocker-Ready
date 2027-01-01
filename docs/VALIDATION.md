@@ -1,4 +1,25 @@
-# Release 5.2.1 validation
+# Release 5.3.0 validation
+
+This update was checked with Arduino-ESP32 4.0.0, Linux host tests and an ESP32-S3 N16R8 running the personal Telegram variant of the same shared timezone/DNS code. The public prebuilt variant is separately compiled with Telegram credentials omitted. The board test used app-only OTA and retained its existing configuration; the timezone was intentionally changed from UTC to Italy.
+
+| Check | Observed result |
+| --- | --- |
+| Linux timezone/calendar suite | **27 assertions passed**: CET/CEST, spring gaps, repeated autumn hours, next-day pauses, daily/weekly schedules, UTC, fractional offsets, US Eastern, Sydney and London. |
+| Telegram host suite | Command authorization/routing, pause input, main-panel counters and the five-button keyboard passed in GitHub Actions. |
+| Updater host suite | **66 checks passed**, including release policy and failure control flow; network and flash functions are mocked. |
+| DNS host simulation | **36 groups passed**, including raw passed/blocked/other counters and existing IPv4/IPv6 behavior. |
+| Actual ESP timezone calculations | **12 Italy/DST assertions and six other-zone cases passed** via synthetic input to the firmware's read-only diagnostic route. The real UTC clock was not changed. Italy was restored and saved. |
+| Live DNS | **28 queries passed** across IPv4/IPv6 and UDP/TCP, covering A/AAAA blocking, allowed Wikipedia resolution and local DDR responses. |
+| Web/Telegram status and stack | **60 HTTP status requests passed**; counter totals matched. Minimum observed free HTTP stack: **5,608 bytes**; bot stack: **7,704 bytes**. Telegram API returned HTTP 200 after restart. |
+| Retention | **43 settings unchanged**, with only the requested timezone changed. Custom rules and the saved **279,329-domain** snapshot remained byte-identical. Active filter state and the configured timezone survived a controlled reboot. |
+| Public packaging | Local factory image independently mounted with a separate LittleFS implementation; exactly the sanitized snapshot and custom rules were present. OTA/factory/source/case assets scanned against the owner's token, user IDs and home SSID; none were present. Partition offsets and erased NVS/unused slot/coredump checks passed. |
+| Build checks | Personal and credential-free public variants compiled locally. GitHub Actions passed Linux tests, deterministic embedded-page generation and a clean public firmware build. |
+
+No PC DNS, router or AdGuard settings were changed for this update. Firmware-only time-zone probes do not simulate every possible geographic rule or an actual future government change. The bot uses the ESP's configured zone; it cannot infer a Telegram user's location. Public firmware must be customized and compiled with the owner's ignored credential header to enable Telegram.
+
+The earlier real GitHub OTA and case checks below are historical **5.2.1** results; this release's device installation used private app-only OTA. The private firmware is not a public release asset.
+
+## Previous stable release: 5.2.1
 
 The following checks passed on the release code and an ESP32-S3 N16R8 test board. These are observed results, not a guarantee of every router, printer or advertisement test.
 
