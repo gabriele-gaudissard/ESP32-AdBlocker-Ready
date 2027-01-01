@@ -4,8 +4,7 @@
    from or sent to blocked domains. Checks generally take <100us.
 
    To use ESP32_AdBlocker, enter its IP address in place of the DNS server IPs in your router/devices.
-   Currently it does not have an IPv6 address and some devices use IPv6 by default, so disable IPv6 DNS on 
-   your device / router to force it to use IPv4 DNS.
+   This personal version supports IPv4 and IPv6 DNS with router advertisements retained.
 
    Blocklist files can be downloaded from hosting sites and should either be in HOSTS format 
    or Adblock format (only domain name entries processed)
@@ -16,6 +15,7 @@
 */
 
 #include "appGlobals.h"
+#include "personalBot.h"
 
 void setup() {
   bool res = utilsStartup();
@@ -29,6 +29,7 @@ void setup() {
     checkMemory();
   }
   checkAppReady();
+  personalBotStart();
 }
 
 void loop() {

@@ -12,6 +12,7 @@ parser.add_argument('--build-dir',required=True,type=Path)
 parser.add_argument('--mklittlefs',required=True,type=Path)
 parser.add_argument('--out',type=Path,default=ROOT/'dist')
 args=parser.parse_args();out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
+if (SRC/'telegramSecrets.h').exists():raise ValueError('Refusing to package a credentialed Telegram build as a public release')
 version=re.search(r'#define APP_VER "([^"]+)"',(SRC/'appGlobals.h').read_text(encoding='utf-8')).group(1)
 if not re.fullmatch(r'\d+\.\d+\.\d+',version):raise ValueError('Public release must use a stable major.minor.patch version')
 app=(args.build_dir/'ESP32_AdBlocker.ino.bin').read_bytes()
@@ -44,7 +45,7 @@ assert partitions['app0']==[0x10000,0x330000] and partitions['app1']==[0x340000,
 name='ESP32_AdBlocker_S3_N16R8_OTA.bin'
 (out/name).write_bytes(app);(out/'ESP32_AdBlocker_S3_N16R8_FACTORY_USB.bin').write_bytes(factory)
 manifest={'schema':1,'project':'ESP32-AdBlocker-Ready','version':version,'chip':'esp32s3','board':'ESP32-S3-N16R8','flash_bytes':16777216,'configuration_schema':13,
-          'notes':'Preconfigured HaGeZi Pro + AdGuard DNS, IPv4/IPv6 filtering, verified GitHub Wi-Fi updates, retained settings, and the full V4 ventilated enclosure.',
+          'notes':'Shared configured time zone with automatic DST, persistent pauses, unified web/optional Telegram controls, GitHub OTA, and retained settings.',
           'ota':{'name':name,'size':len(app),'sha256':hashlib.sha256(app).hexdigest(),'url':f'https://github.com/gabriele-gaudissard/ESP32-AdBlocker-Ready/releases/download/v{version}/{name}'}}
 (out/'firmware-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8')
 shutil.copy2(ROOT/'tools/flash.py',out/'flash.py');shutil.copy2(ROOT/'README.md',out/'README.md')

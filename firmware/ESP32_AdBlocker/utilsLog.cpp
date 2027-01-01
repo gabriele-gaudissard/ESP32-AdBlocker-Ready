@@ -11,6 +11,7 @@
  */
 
 #include "appGlobals.h"
+#include "personalBot.h"
 #include "esp_memory_utils.h"
 #include <freertos/timers.h>
 
@@ -43,6 +44,7 @@ RTC_NOINIT_ATTR char messageLog[RAM_LOG_LEN];
 RTC_NOINIT_ATTR uint16_t mlogEnd;
 static RTC_NOINIT_ATTR uint32_t crashLoop;
 static RTC_NOINIT_ATTR uint32_t crashCount; // local change: consecutive unstable boots
+void personalClearCrashGuard() {crashLoop=0;crashCount=0;if(safeMode)startupFailure[0]=0;safeMode=false;}
 bool safeMode = false; // local change: web server only (app not started) after repeated crashes
 static RTC_NOINIT_ATTR uint32_t backtrace[60]; // array of backtrace addresses
 static RTC_NOINIT_ATTR size_t btLen; // number of backtrace entries
@@ -586,6 +588,7 @@ static void logTask(void *pvParameters) {
       // apply required decoration
       msgLen = renderLine(msgFull, sizeof msgFull, e->level, e->timestamp, e->file, e->line, e->func, msgBody);
     }
+    personalRecordLog(e->level, msgFull);
     if (e->level == LOG_LEVEL_COMMAND) {
       msgFull[msgLen] = 0;
       sendSSE("cmd", msgFull); // send command to browser

@@ -2,6 +2,7 @@
  * GitHub release OTA additions to s60sc/ESP32_AdBlocker.
  */
 #include "appGlobals.h"
+#include "telegramConfig.h"
 #include "firmwareUpdate.h"
 #include "releaseVersion.h"
 #include <Preferences.h>
@@ -187,6 +188,9 @@ void firmwareUpdateInit() {
   ready=true;
 }
 void firmwareUpdateTick(bool timeSynced,bool listBusy) {
+#if TELEGRAM_CUSTOM_CONFIG
+  return; // A credentialed per-owner build must use personal OTA updates.
+#endif
   if (!ready || !timeSynced || listBusy || !netIsConnected() || jobBusy || otaBusy) return;
   bool due;{Guard lock;due=(int32_t)(millis()-nextCheck)>=0;}
   if (due) launch(false);
@@ -194,6 +198,11 @@ void firmwareUpdateTick(bool timeSynced,bool listBusy) {
 bool firmwareUpdateControl(httpd_req_t* req,const char* command) {
   if (strncmp(command,"fw",2)) return false;
   if (!ready) {httpd_resp_set_status(req,"503 Service Unavailable");httpd_resp_sendstr(req,"Updater is unavailable");return true;}
+#if TELEGRAM_CUSTOM_CONFIG
+  if(!strcmp(command,"fwCheck") || !strcmp(command,"fwInstall")) {
+    httpd_resp_set_status(req,"409 Conflict");httpd_resp_sendstr(req,"Personal Telegram build: use personal OTA updates.");return true;
+  }
+#endif
   bool ok=true;
   if (!strcmp(command,"fwCheck")) {{Guard lock;forceShow=true;}ok=netIsConnected() && launch(false);}
   else if (!strcmp(command,"fwSkip")) {

@@ -4,6 +4,7 @@
 // s60sc 2020, 2023, 2026
 
 #include "appGlobals.h"
+#include "personalBot.h"
 #include "firmwareUpdate.h"
 #include <algorithm>
 #include "esp_rom_crc.h"
@@ -26,9 +27,6 @@ static uint8_t maxDomLen; // max length of domain name in blocklist
 static char fileURL[IN_FILE_NAME_LEN] = {0};
 static char fileURL2[IN_FILE_NAME_LEN] = {0}; // optional extra blocklists, merged
 static char fileURL3[IN_FILE_NAME_LEN] = {0};
-static volatile bool pauseOn = false;          // timed pause of blocking
-static uint32_t pauseUntilMs = 0;
-static bool pauseShown = false;                // pauseLeft status text shows a pause
 // downloads run in statusCheckTask via doAppPing(), never in setup() and never by
 // restarting the device, so DNS is served from the first seconds of a boot and during a Reload
 static volatile bool reloadRequested = false;  // user pressed Reload
@@ -50,11 +48,7 @@ static char recentName[RECENT_MAX][64];
 static time_t recentTime[RECENT_MAX];
 static uint8_t recentHead = 0;
 
-bool blockingPaused() {
-  // cheap check for dnsTask; expiry is reported by doAppPing()
-  if (pauseOn && (int32_t)(millis() - pauseUntilMs) >= 0) pauseOn = false;
-  return pauseOn;
-}
+bool blockingPaused() { return personalPauseActive(); }
 static char fmtStorageSize[FILE_NAME_LEN];
 
 static int timeoutVal = 10000; // 10 secs on download stream data being available
@@ -1343,7 +1337,7 @@ bool appSetup() {
   resetBlocklistStorage();
   updateConfigVect("blockCnt", "0");
   updateConfigVect("allowCnt", "0");
-  updateConfigVect("pauseLeft", "Off"); // a reboot always resumes blocking
+  updateConfigVect("pauseLeft", personalPauseText().c_str()); // persistent shared bot/web pause
   if (netMode == 0 && !ST_SSID[0]) setLamp(DevStatus::AP_MODE);   // setup-needed state ASAP
   // DNS first. It forwards (unfiltered) from here on; the saved list is restored
   // in ~1 s and the download happens later from doAppPing(), never before DNS is up.
@@ -1369,10 +1363,11 @@ bool updateAppStatus(const char* variable, const char* value, bool fromUser) {
   int intVal = atoi(value);
   if (!strcmp(variable, "custom")) {
     // update config for latest stats to return on next main page call
-    char cntStr[20];
-    sprintf(cntStr, "%lu", blockCnt);
+    char cntStr[32];
+    PersonalCounters boot=personalCounters();
+    snprintf(cntStr,sizeof(cntStr), "%llu", boot.blocked);
     updateConfigVect("blockCnt", cntStr);
-    sprintf(cntStr, "%lu", allowCnt);
+    snprintf(cntStr,sizeof(cntStr), "%llu", boot.allowed);
     updateConfigVect("allowCnt", cntStr);
     // uptime for the statistics card, and the device-wide verbose logging state so
     // every open browser shows the switch as it really is (both display only, config group 2)
@@ -1386,14 +1381,12 @@ bool updateAppStatus(const char* variable, const char* value, bool fromUser) {
     if (downloading) snprintf(st, sizeof(st), "Updating blocklist %s", progText);
     else if (!adBlockOn) snprintf(st, sizeof(st), "OFF · %lu domains%s", doms, when);
     else if (blockingPaused()) {
-      time_t until = getEpoch() + (time_t)((pauseUntilMs - millis()) / 1000);
-      char untilStr[8];
-      strftime(untilStr, sizeof(untilStr), "%H:%M", localtime(&until));
-      snprintf(st, sizeof(st), "PAUSED until %s · %lu domains%s", untilStr, doms, when);
+      snprintf(st, sizeof(st), "%s · %lu domains", personalPauseText().c_str(), doms);
     }
     else if (!doms) snprintf(st, sizeof(st), "No blocklist loaded%s", downloadPending ? ", download pending" : "");
     else snprintf(st, sizeof(st), "Blocking · %lu domains%s", doms, when);
     updateConfigVect("blStatus", st);
+    updateConfigVect("pauseLeft", personalPauseText().c_str());
   }
   else if (!strcmp(variable, "fileURLc")) strncpy(fileURL, value, IN_FILE_NAME_LEN - 1);
   else if (!strcmp(variable, "fileURL2")) strlcpy(fileURL2, value, sizeof(fileURL2));
@@ -1447,22 +1440,9 @@ bool updateAppStatus(const char* variable, const char* value, bool fromUser) {
     ACTION_RESULT("Deleted custom blocklist file");
   }
   else if (fromUser && !strcmp(variable, "pauseMin")) {
-    // pause blocking for N minutes (0 = resume now); not persisted, a reboot resumes
-    if (intVal > 0 && intVal <= 24 * 60) {
-      pauseUntilMs = millis() + (uint32_t)intVal * 60000;
-      pauseOn = true;
-      pauseShown = true;
-      time_t until = getEpoch() + intVal * 60;
-      char untilStr[40];
-      strftime(untilStr, sizeof(untilStr), "Paused until %H:%M", localtime(&until));
-      updateConfigVect("pauseLeft", untilStr);
-      ACTION_RESULT("Ad blocking paused for %d min", intVal);
-    } else {
-      pauseOn = false;
-      pauseShown = false;
-      updateConfigVect("pauseLeft", "Off");
-      ACTION_RESULT("Ad blocking resumed");
-    }
+    if (intVal >= 0 && intVal <= 1440 && personalPauseMinutes((unsigned)intVal)) {
+      ACTION_RESULT("%s", personalPauseText().c_str());
+    } else ACTION_RESULT("Pause not applied: invalid duration or clock not synchronized");
   }
   else if (!strcmp(variable, "zzzAdblockOn")) {
     bool was = adBlockOn;
@@ -1687,7 +1667,26 @@ void appNetworkEvents() {
   Network.onEvent([](arduino_event_id_t event) { useConfiguredDns(); }, ARDUINO_EVENT_ETH_GOT_IP);
 }
 
+void personalFilterView(PersonalFilterView& view) {
+  blLock();
+  view.domains=itemsLoaded>2+allowEntries?itemsLoaded-2-allowEntries:0;
+  view.enabled=adBlockOn;view.ready=blocklistReady;view.updating=downloading;
+  blUnlock();
+}
+void personalRecentDomains(char* out,size_t cap) {
+  if(!cap)return;
+  blLock();size_t used=0;out[0]=0;
+  for(int i=0;i<RECENT_MAX && used<cap-1;++i) {
+    int k=(recentHead+RECENT_MAX-1-i)%RECENT_MAX;
+    if(!recentName[k][0])break;
+    int n=snprintf(out+used,cap-used,"%s\n",recentName[k]);
+    if(n<0)break;used=std::min(used+(size_t)n,cap-1);
+  }
+  blUnlock();
+}
+
 esp_err_t appSpecificWebHandler(httpd_req_t *req, const char* variable, const char* value) {
+  if (personalWebControl(req, variable, value)) return ESP_OK;
   if (firmwareUpdateControl(req, variable)) return ESP_OK;
   if (!strcmp(variable, "recent")) {
     // recently blocked names, newest first, "HH:MM:SS name" per line
@@ -1710,11 +1709,12 @@ esp_err_t appSpecificWebHandler(httpd_req_t *req, const char* variable, const ch
     httpd_resp_send(req, out, n);
     return ESP_OK;
   }
-  if (!strcmp(variable, "action")) return ESP_FAIL; // from /update (reply already sent), not used
+  if (!strcmp(variable, "action")) { personalStateChanged(); return ESP_FAIL; } // from /update (reply already sent), not used
   // apply /control settings here, so the reply can carry the result of an action
   // (Check / Block / Unblock / Reload / Stop ...) that the page shows next to its button
   lastActionResult[0] = 0;
   updateStatus(variable, value);
+  personalStateChanged();
   httpd_resp_set_type(req, "text/plain");
   httpd_resp_sendstr(req, lastActionResult[0] ? lastActionResult : NULL);
   lastActionResult[0] = 0;
@@ -1736,13 +1736,9 @@ bool appDataFiles() {
 
 void doAppPing(bool timeSynced) {
   // runs in statusCheckTask on every ping / NTP sync / runStatusCheck(); all downloads start here
+  personalTick();
   firmwareUpdateTick(timeSynced, downloading);
   useConfiguredDns(); // DHCP lease renewals overwrite the DNS servers in lwIP
-  if (pauseShown && !blockingPaused()) {      // timed pause ended
-    pauseShown = false;
-    updateConfigVect("pauseLeft", "Off");
-    LOG_ALT("Ad blocking pause ended, blocking again");
-  }
   if (reloadRequested) {
     reloadRequested = false;
     loadBlockList("Reload");
@@ -1787,7 +1783,7 @@ AP_gw~~0~T~AP Mode Gateway
 useHttps~0~99~C~Enable HTTPS connection to app
 useSecure~1~0~C~Verify HTTPS certificates (blocklist download)
 allowAP~1~0~C~Start hotspot if network fails (needs hotspot password)
-timezone~GMT0~1~T~Timezone string: tinyurl.com/TZstring
+timezone~CET-1CEST,M3.5.0,M10.5.0/3~1~T~Time zone (POSIX TZ; Italy CET/CEST by default)
 logType~0~99~N~Output log selection
 Auth_Name~~0~T~Web page user name (optional)
 Auth_Pass~~0~T~Web page password (optional, recommended)

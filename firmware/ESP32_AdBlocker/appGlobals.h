@@ -46,7 +46,7 @@
 #define MIN_PSRAM 4
 
 #define APP_NAME "ESP32_AdBlocker" // max 15 chars
-#define APP_VER "5.2.1"
+#define APP_VER "5.3.0"
 #define CFG_VER 13 // to determine if newer data files need to be loaded
 
 #define HTTP_CLIENTS 4 // http, ws, sse, spare
@@ -54,7 +54,7 @@
 #define INDEX_PAGE_PATH DATA_DIR "/AdBlocker" HTML_EXT
 #define FILE_NAME_LEN 96
 #define IN_FILE_NAME_LEN 128
-#define JSON_BUFF_LEN (1024 * 4) // set big enough to hold json string
+#define JSON_BUFF_LEN (1024 * 8) // set big enough to hold json string
 #define MAX_CONFIGS 70 // > number of entries in configs.txt
 
 #if USE_EMBEDDED
@@ -89,11 +89,11 @@
 #define IS_ADBLOCKER // for app specific actions in common files
 
 #if CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32P4
-#define SERVER_STACK_SIZE (1024 * 8)
+#define SERVER_STACK_SIZE (1024 * 12)
 #define DS18B20_STACK_SIZE (1024 * 2)
 #define STICK_STACK_SIZE (1024 * 4)
 #else
-#define SERVER_STACK_SIZE (1024 * 4)
+#define SERVER_STACK_SIZE (1024 * 12)
 #define DS18B20_STACK_SIZE (1024)
 #define STICK_STACK_SIZE (1024 * 2)
 #endif

@@ -1,5 +1,5 @@
 {
-  "version": "5.2.1",
+  "version": "5.3.0",
   "chip": "ESP32-S3",
   "flash_bytes": 16777216,
   "psram": "OPI 8MB",
@@ -10,7 +10,7 @@
     "useHttps": "0",
     "useSecure": "1",
     "allowAP": "1",
-    "timezone": "GMT0",
+    "timezone": "CET-1CEST,M3.5.0,M10.5.0/3",
     "logType": "0",
     "formatIfMountFailed": "0",
     "wifiTimeoutSecs": "30",
@@ -70,5 +70,7 @@
   ],
   "ipv6_address": "Per-device link-local address in /status ipv6_dns; not copied from the original board",
   "ddr_discovery": "resolver.arpa and its subdomains are answered locally with NOERROR/NODATA; upstream resolver discovery is never advertised",
-  "github_repository": "gabriele-gaudissard/ESP32-AdBlocker-Ready"
+  "github_repository": "gabriele-gaudissard/ESP32-AdBlocker-Ready",
+  "telegram_credentials_included": false,
+  "telegram_optional": true
 }

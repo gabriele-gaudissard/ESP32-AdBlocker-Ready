@@ -28,6 +28,7 @@
 // additional rework by PoloB12
 
 #include "appGlobals.h"
+#include "personalBot.h"
 #include <lwip/sockets.h>
 #include <lwip/udp.h>
 #include <lwip/pbuf.h>
@@ -607,25 +608,28 @@ static bool isResolverDiscoveryName(const char* domain) {
 static void handleClient(uint8_t* q, int len, const Peer* cli) {
   if (len < 12 || (q[2] & 0x80)) return;                          // too short or not a query
   statQueries++;
+  personalDnsQuery();
   if (cli->tcp) statTcpQueries++;
   uint8_t opcode = (q[2] >> 3) & 0x0F;
   int qEnd = questionEnd(q, len);
-  if (opcode != 0) { sendError(q, qEnd, cli, 4); return; }        // NOTIMP
+  if (opcode != 0) { personalDnsOther(); sendError(q, qEnd, cli, 4); return; }        // NOTIMP
   char domain[MAX_HOSTNAME];
-  if (qEnd < 0 || parseDNSname(q, 12, domain, sizeof(domain), len) < 0) { sendError(q, -1, cli, 1); return; } // FORMERR
+  if (qEnd < 0 || parseDNSname(q, 12, domain, sizeof(domain), len) < 0) { personalDnsOther(); sendError(q, -1, cli, 1); return; } // FORMERR
   for (char* c = domain; *c; c++) *c = (char)tolower((unsigned char)*c);
   uint16_t qtype = rd16(q + qEnd - 4);
 
   // Handle before both filtering and the upstream cache, also while paused.
   // Leave SVCB/HTTPS for ordinary Internet names untouched.
   if (isResolverDiscoveryName(domain)) {
+    personalDnsAllowed();
     LOG_VRB("Q '%s' type=%u -> local resolver discovery NODATA", domain, qtype);
     sendError(q, qEnd, cli, 0);
     return;
   }
 
   static const uint8_t zero[16] = {0};
-  if (!strcmp(domain, "localhost")) {                             // RFC 6761
+  if (!strcmp(domain, "localhost")) {
+    personalDnsAllowed();                             // RFC 6761
     static const uint8_t lo4[4] = {127, 0, 0, 1};
     static const uint8_t lo6[16] = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1};
     int n = synthAddress(q, qEnd, qtype, txbuf, lo4, lo6);
@@ -634,12 +638,13 @@ static void handleClient(uint8_t* q, int len, const Peer* cli) {
   }
   bool pausedHit = false;
   if (isDomainBlocked(domain, &pausedHit)) {
+    personalDnsBlocked();
     LOG_VRB("Q '%s' type=%u -> blocked", domain, qtype);
     int n = synthAddress(q, qEnd, qtype, txbuf, zero, zero);
     sendClient(txbuf, n, cli);
     return;
   }
-  if (isLocalName(domain)) { sendError(q, qEnd, cli, 3); return; } // local discovery names: NXDOMAIN
+  if (isLocalName(domain)) { personalDnsAllowed(); sendError(q, qEnd, cli, 3); return; } // local discovery names: NXDOMAIN
 
   // cache key flags; clamp advertised EDNS size so replies fit one unfragmented packet
   uint8_t flags = (q[3] & 0x10) ? KF_CD : 0;
@@ -647,7 +652,7 @@ static void handleClient(uint8_t* q, int len, const Peer* cli) {
   uint16_t udpLimit = PLAIN_MAX;
   if (!(q[2] & 0x01)) flags |= KF_NORD;
   int opt = findOpt(q, len, qEnd);
-  if (opt == -2) { sendError(q, qEnd, cli, 1); return; }
+  if (opt == -2) { personalDnsOther(); sendError(q, qEnd, cli, 1); return; }
   if (opt >= 0) {
     flags |= KF_EDNS;
     if (rd16(q + opt + 6) & 0x8000) flags |= KF_DO;
@@ -656,6 +661,7 @@ static void handleClient(uint8_t* q, int len, const Peer* cli) {
     if (udpLimit > EDNS_MAX) udpLimit = EDNS_MAX;
     if (!cli->tcp && rd16(q + opt + 2) > EDNS_MAX) wr16(q + opt + 2, EDNS_MAX);
   }
+  personalDnsAllowed();
   uint32_t hash = keyHash(q, qEnd, flags);
   int n = pausedHit ? 0 : cacheGet(hash, q, qEnd, txbuf);   // paused listed names: always fresh, short TTL
   if (n) {

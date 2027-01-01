@@ -16,6 +16,10 @@ Connect the board to your own Wi-Fi, reserve its IP address, and tell your route
 
 No Wi-Fi credentials, personal network identity or GitHub token are included in the distributable images. Your Wi-Fi and admin credentials remain local to your board.
 
+## Time zones and Telegram
+
+Firmware, the IP dashboard and optional Telegram use the same configured POSIX time zone, with automatic DST. New boards default to Italy (CET/CEST); existing saved settings are retained. The public binary contains no bot token or personal IDs. Telegram is optional in a per-owner build, using the ignored credential template. See [time-zone and Telegram setup](docs/TIMEZONES.md).
+
 ## Hardware
 
 Choose **ESP32-S3 N16R8**, with **16 MB flash / 8 MB OPI PSRAM**. Firmware releases here target this configuration and the supplied partition table. Other ESP32 variants need a separate build.
@@ -85,6 +89,7 @@ Release files and source are available under [Releases](https://github.com/gabri
 
 ## Build, print and verify
 
+- [Time zones and optional Telegram](docs/TIMEZONES.md)
 - [Build and release instructions](docs/BUILD.md)
 - [Release validation results](docs/VALIDATION.md)
 - [Network setup and troubleshooting](docs/NETWORK.md)

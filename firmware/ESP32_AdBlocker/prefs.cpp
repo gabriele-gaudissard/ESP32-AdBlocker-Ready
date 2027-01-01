@@ -30,6 +30,7 @@
 */
 
 #include "appGlobals.h"
+#include "timeZonePolicy.h"
 #include <charconv> // Required for std::from_chars
 
 using Entry = std::vector<std::string>;
@@ -760,6 +761,8 @@ void updateStatus(const char* variable, const char* _value, bool fromUser) {
     case murmur3_32("timezone"):
       strncpy(timezone, value, FILE_NAME_LEN - 1);
       timezone[FILE_NAME_LEN - 1] = '\0';
+      setenv("TZ", timezone, 1);
+      tzset();
       break;
     case murmur3_32("ntpServer"):
       strncpy(ntpServer, value, FILE_NAME_LEN - 1);
@@ -887,6 +890,7 @@ static char* jsonPair(char* p, char* end, const char* key, const char* val) {
 void buildJsonString(uint8_t filter) {
   // called from statusHandler() to build json string with current status to return to browser
   CfgLock lock;
+  if (filter >= 2) updateAppStatus("custom", ""); // keep grouped web refreshes in sync with Telegram
   char* p = jsonBuff;
   char* end = jsonBuff + JSON_BUFF_LEN - 2; // room for closing '}' and terminator
   *p++ = '{';
@@ -897,8 +901,9 @@ void buildJsonString(uint8_t filter) {
     // generic footer
     currEpoch = getEpoch();
     p = jsonFmt(p, end, "\"clockUTC\":\"%lu\",", (uint32_t)currEpoch);
-    char timeBuff[20];
-    strftime(timeBuff, 20, "%Y-%m-%d %H:%M:%S", localtime(&currEpoch));
+    char timeBuff[64];
+    tm clockLocal=TimeZonePolicy::local(currEpoch);
+    strftime(timeBuff,sizeof(timeBuff),"%Y-%m-%d %H:%M:%S %Z",&clockLocal);
     p = jsonFmt(p, end, "\"clock\":\"%s\",", timeBuff);
     formatElapsedTime(timeBuff, millis()); // rolls over after 49.7 days due to max uint32
     p = jsonFmt(p, end, "\"up_time\":\"%s\",", timeBuff);

@@ -9,6 +9,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test release policy and OTA failure control flow
         run: python3 tests/updater_host.py --compiler g++
+      - name: Test configured time zones and optional bot
+        run: |
+          g++ -std=c++17 -O1 -Ifirmware/ESP32_AdBlocker tests/timezone_host.cpp -o /tmp/timezone-tests
+          /tmp/timezone-tests
+          python3 tests/bot_host.py --compiler g++
       - name: Check embedded pages are current
         run: |
           python3 firmware/ESP32_AdBlocker/extras/embed_web.py
@@ -20,3 +25,25 @@ jobs:
           arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core install esp32:esp32@4.0.0 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli compile --fqbn 'esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,FlashMode=qio,PartitionScheme=default_8MB,UploadSpeed=115200,CDCOnBoot=default' --build-path build/firmware --jobs 4 firmware/ESP32_AdBlocker
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: updater
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Build and package credential-free release
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@4.0.0 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli compile --fqbn 'esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,FlashMode=qio,PartitionScheme=default_8MB,UploadSpeed=115200,CDCOnBoot=default' --build-path build/firmware --jobs 4 firmware/ESP32_AdBlocker
+          cp "$HOME/.arduino15/packages/esp32/hardware/esp32/4.0.0/tools/partitions/boot_app0.bin" build/firmware/boot_app0.bin
+          MKFS=$(find "$HOME/.arduino15/packages/esp32/tools/mklittlefs" -type f -name mklittlefs | head -n 1)
+          python3 tools/build_release.py --build-dir build/firmware --mklittlefs "$MKFS"
+      - name: Publish stable firmware assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --latest --title "ESP32 AdBlocker Ready $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md

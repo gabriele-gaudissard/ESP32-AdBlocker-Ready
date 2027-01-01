@@ -10,6 +10,8 @@
 // some functions based on code contributed by gemi254
 
 #include "appGlobals.h"
+#include "timeZonePolicy.h"
+#include "personalBot.h"
 #include "firmwareUpdate.h"
 
 size_t alertBufferSize = 0;
@@ -82,29 +84,17 @@ void formatElapsedTime(char* timeStr, uint32_t timeVal, bool noDays) {
 }
 
 static time_t setAlarm(uint8_t alarmHour) {
-  // calculate future alarm datetime based on current datetime
-  // ensure relevant timezone identified (default GMT0)
-  time_t currEpoch = getEpoch();
-  struct tm* timeinfo = localtime(&currEpoch);
-  // set alarm date & time for next given hour
-  int nextDay = 0; // try same day then next day
-  do {
-    timeinfo->tm_mday += nextDay;
-    timeinfo->tm_hour = alarmHour;
-    timeinfo->tm_min = 0;
-    timeinfo->tm_sec = 0;
-    nextDay = 1;
-  } while (mktime(timeinfo) < currEpoch);
-  char inBuff[30];
-  strftime(inBuff, sizeof(inBuff), "%d/%m/%Y %H:%M:%S", timeinfo);
-  LOG_INF("Alarm scheduled at %s", inBuff);
-  // return future alarm time as epoch seconds
-  return mktime(timeinfo);
+  time_t next=TimeZonePolicy::nextDaily(alarmHour,getEpoch());
+  tm local=TimeZonePolicy::local(next);char text[48];
+  strftime(text,sizeof(text),"%d/%m/%Y %H:%M:%S %Z",&local);
+  LOG_INF("Alarm scheduled at %s",text);return next;
 }
 
 bool checkAlarm() {
   // call from appPing() to check if daily alarm time at given hour has occurred
   static time_t rolloverEpoch = 0;
+  static char previousZone[FILE_NAME_LEN]={};
+  if(strcmp(previousZone,timezone)){strlcpy(previousZone,timezone,sizeof(previousZone));rolloverEpoch=0;}
   if (timeSynchronized && getEpoch() >= rolloverEpoch) {
     // alarm time reached, unless first call
     bool notInit = (rolloverEpoch == 0) ? false : true;
@@ -133,22 +123,14 @@ RTC_NOINIT_ATTR time_t lastScheduledRestartEpoch;
 RTC_NOINIT_ATTR uint32_t lastScheduledRestartValid;
 
 static time_t nextWeeklyRestartEpoch(time_t fromEpoch) {
-  // next occurrence of RESTART_WDAY at RESTART_HOUR:00:00, strictly after fromEpoch
-  struct tm timeinfo = *localtime(&fromEpoch);
-  int daysAhead = (RESTART_WDAY - timeinfo.tm_wday + 7) % 7;
-  timeinfo.tm_mday += daysAhead;
-  timeinfo.tm_hour = RESTART_HOUR;
-  timeinfo.tm_min = 0;
-  timeinfo.tm_sec = 0;
-  timeinfo.tm_isdst = -1;
-  time_t nextEpoch = mktime(&timeinfo);
-  if (nextEpoch <= fromEpoch) nextEpoch += 7UL * 24 * 60 * 60; // today is restart day but time already passed
-  return nextEpoch;
+  return TimeZonePolicy::nextWeekly(RESTART_WDAY,RESTART_HOUR,fromEpoch);
 }
 
 static void checkScheduledRestart() {
   // call regularly (from statusCheckTask()) to trigger the weekly restart, or the NTP-unavailable fallback
   static time_t nextRestartEpoch = 0;
+  static char restartZone[FILE_NAME_LEN]={};
+  if(strcmp(restartZone,timezone)){strlcpy(restartZone,timezone,sizeof(restartZone));nextRestartEpoch=0;}
   static bool fallbackArmed = true;
 
   if (timeSynchronized) {
@@ -907,6 +889,7 @@ bool utilsStartup() {
   res = startStorage();
   // Load saved user configuration
   if (res) firmwareUpdateInit();
+  if (res) personalInit();
   if (res) res = loadConfig();
   setupLamp();
   setLamp(DevStatus::STARTING, lampLevel);

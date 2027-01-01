@@ -7,6 +7,7 @@
 // some functions based on code contributed by gemi254
 
 #include "appGlobals.h"
+#include "personalBot.h"
 #include <esp_task_wdt.h>
 #include <esp_wifi.h>
 #include <atomic>
@@ -62,7 +63,7 @@ esp_ping_handle_t pingHandle = NULL;
 bool usePing = true;
 
 static bool startPing();
-char timezone[FILE_NAME_LEN] = "GMT0";
+char timezone[FILE_NAME_LEN] = "CET-1CEST,M3.5.0,M10.5.0/3";
 char ntpServer[MAX_HOST_LEN] = "pool.ntp.org";
 
 int netMode = 0; // 0=WiFi only, 1=Ethernet only, 2=Ethernet+AP
@@ -154,6 +155,7 @@ const char* getEncType(int ssidIndex) {
 }
 
 static void onNetEvent(arduino_event_id_t event, arduino_event_info_t info) {
+  personalWifiEvent(event, event==ARDUINO_EVENT_WIFI_STA_DISCONNECTED?info.wifi_sta_disconnected.reason:0);
   // callback to report on network events
   switch (event) {
     case ARDUINO_EVENT_WIFI_READY: break;
